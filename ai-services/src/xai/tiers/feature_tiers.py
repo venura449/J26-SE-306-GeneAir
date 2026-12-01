@@ -11,11 +11,14 @@ Tier classification for domain-aware counterfactual and explanation algorithm
                   cost = survey-derived weight (lowest baseline band).
 
 Feature names match schema.py exactly (raw/current-value C1 contract,
-model_version geneair_c01_raw_only_v1.0) — no aggregate/rolling variants.
+model_version geneair_c01_render_v2_traditional_trend). A tier applies to the whole signal,
+i.e. all five of its columns (_last, _mean, _slope, _delta, _trend_sign),
+because the counterfactual and bootstrap edit raw readings, not columns.
 """
 
 from dataclasses import dataclass
 from enum import Enum
+from config.signal_registry import SIGNAL_TO_STREAM
 
 class Tier(Enum):
   LOCKED = "locked"          # exclude, cost = infinity
@@ -41,190 +44,187 @@ class FeatureTier:
 FEATURE_TIERS: dict[str, FeatureTier] = {
 
   #-------------------------Static----------------------------------------
-  "static_age_diagnosed_range": FeatureTier(
-    "static_age_diagnosed_range", Stream.STATIC, Tier.LOCKED,
+  "static__age_diagnosed_range": FeatureTier(
+    "static__age_diagnosed_range", Stream.STATIC, Tier.LOCKED,
     reason="immutable — historical fact", excluded=True
   ),
-  "static_pack_years": FeatureTier(
-    "static_pack_years", Stream.STATIC, Tier.LOCKED,
+  "static__pack_years": FeatureTier(
+    "static__pack_years", Stream.STATIC, Tier.LOCKED,
     reason="immutable — cumulative historical exposure", excluded=True
   ),
-  "static_max_pef_expected": FeatureTier(
-    "static_max_pef_expected", Stream.STATIC, Tier.LOCKED,
+  "static__max_pef_expected": FeatureTier(
+    "static__max_pef_expected", Stream.STATIC, Tier.LOCKED,
     reason="immutable — predicted reference constant, not a lever", excluded=True
   ),
-  "static_pef_best": FeatureTier(
-    "static_pef_best", Stream.STATIC, Tier.LOCKED,
+  "static__pef_best": FeatureTier(
+    "static__pef_best", Stream.STATIC, Tier.LOCKED,
     reason="immutable — personal-best reference value", excluded=True
   ),
-  "static_bmi_range": FeatureTier(
-    "static_bmi_range", Stream.STATIC, Tier.LOCKED,
+  "static__bmi_range": FeatureTier(
+    "static__bmi_range", Stream.STATIC, Tier.LOCKED,
     reason="not modifiable within 3-day prediction horizon", excluded=True
   ),
-  "static_severity": FeatureTier(
-    "static_severity", Stream.STATIC, Tier.CLINICIAN,
+  "static__severity": FeatureTier(
+    "static__severity", Stream.STATIC, Tier.CLINICIAN,
     reason="GINA severity/step classification - clinician assigned", cost_band=0.8
   ),
 
   #-------------------------IoT: smartwatch----------------------------------------------
-  "iot_watch_steps": FeatureTier(
-    "iot_watch_steps", Stream.IOT, Tier.PATIENT,
+  "watch__steps_value": FeatureTier(
+    "watch__steps_value", Stream.IOT, Tier.PATIENT,
     reason="activity level, directly controllable", cost_band=0.2
   ),
-  "iot_watch_intensity": FeatureTier(
-    "iot_watch_intensity", Stream.IOT, Tier.PATIENT,
+  "watch__intensity_value": FeatureTier(
+    "watch__intensity_value", Stream.IOT, Tier.PATIENT,
     reason="activity intensity, directly controllable", cost_band=0.25
   ),
-  "iot_watch_activity_type": FeatureTier(
-    "iot_watch_activity_type", Stream.IOT, Tier.PATIENT,
-    reason="categorical activity choice (rest/walk/run/sleep/other), directly "
-            "controllable — counterfactual search needs categorical-swap "
-            "handling, not a continuous cost band", cost_band=0.3
-  ),
-  "iot_watch_hr": FeatureTier(
-    "iot_watch_hr", Stream.IOT, Tier.LOCKED,
+  "watch__hr_value": FeatureTier(
+    "watch__hr_value", Stream.IOT, Tier.LOCKED,
     reason="outcome-reflective - physiological response, not a lever", excluded=True
   ),
 
   #-------------------------IoT: environment (weather subgroup, exogenous)----------------------------------
-  "iot_env_temperature": FeatureTier(
-    "iot_env_temperature", Stream.IOT, Tier.LOCKED,
+  "env__temperature": FeatureTier(
+    "env__temperature", Stream.IOT, Tier.LOCKED,
     reason="exogenous - no avoidance behavior available", excluded=True
   ),
-  "iot_env_temperature_min": FeatureTier(
-    "iot_env_temperature_min", Stream.IOT, Tier.LOCKED,
+  "env__pressure": FeatureTier(
+    "env__pressure", Stream.IOT, Tier.LOCKED,
     reason="exogenous - no avoidance behavior available", excluded=True
   ),
-  "iot_env_temperature_max": FeatureTier(
-    "iot_env_temperature_max", Stream.IOT, Tier.LOCKED,
+  "env__humidity": FeatureTier(
+    "env__humidity", Stream.IOT, Tier.LOCKED,
     reason="exogenous - no avoidance behavior available", excluded=True
   ),
-  "iot_env_pressure": FeatureTier(
-    "iot_env_pressure", Stream.IOT, Tier.LOCKED,
-    reason="exogenous - no avoidance behavior available", excluded=True
-  ),
-  "iot_env_humidity": FeatureTier(
-    "iot_env_humidity", Stream.IOT, Tier.LOCKED,
-    reason="exogenous - no avoidance behavior available", excluded=True
-  ),
-  "iot_env_wind_speed": FeatureTier(
-    "iot_env_wind_speed", Stream.IOT, Tier.LOCKED,
-    reason="exogenous - no avoidance behavior available", excluded=True
-  ),
-  "iot_env_wind_deg": FeatureTier(
-    "iot_env_wind_deg", Stream.IOT, Tier.LOCKED,
+  "env__wind_speed": FeatureTier(
+    "env__wind_speed", Stream.IOT, Tier.LOCKED,
     reason="exogenous - no avoidance behavior available", excluded=True
   ),
 
   #-------------------------IoT: environment (exposure avoidance)----------------------------------
-  "iot_env_aqi": FeatureTier(
-    "iot_env_aqi", Stream.IOT, Tier.PATIENT,
+  "env__aqi": FeatureTier(
+    "env__aqi", Stream.IOT, Tier.PATIENT,
     reason="exposure-avoidance framing; needs narration translation", cost_band=0.6
   ),
-  "iot_env_co": FeatureTier(
-    "iot_env_co", Stream.IOT, Tier.PATIENT,
+  "env__co": FeatureTier(
+    "env__co", Stream.IOT, Tier.PATIENT,
     reason="exposure-avoidance framing; needs narration translation", cost_band=0.6
   ),
-  "iot_env_no": FeatureTier(
-    "iot_env_no", Stream.IOT, Tier.PATIENT,
+  "env__no": FeatureTier(
+    "env__no", Stream.IOT, Tier.PATIENT,
     reason="exposure-avoidance framing; needs narration translation", cost_band=0.6
   ),
-  "iot_env_no2": FeatureTier(
-    "iot_env_no2", Stream.IOT, Tier.PATIENT,
+  "env__no2": FeatureTier(
+    "env__no2", Stream.IOT, Tier.PATIENT,
     reason="exposure-avoidance framing; needs narration translation", cost_band=0.6
   ),
-  "iot_env_o3": FeatureTier(
-    "iot_env_o3", Stream.IOT, Tier.PATIENT,
+  "env__o3": FeatureTier(
+    "env__o3", Stream.IOT, Tier.PATIENT,
     reason="exposure-avoidance framing; needs narration translation", cost_band=0.6
   ),
-  "iot_env_so2": FeatureTier(
-    "iot_env_so2", Stream.IOT, Tier.PATIENT,
+  "env__so2": FeatureTier(
+    "env__so2", Stream.IOT, Tier.PATIENT,
     reason="exposure-avoidance framing; needs narration translation", cost_band=0.6
   ),
-  "iot_env_pm2_5": FeatureTier(
-    "iot_env_pm2_5", Stream.IOT, Tier.PATIENT,
+  "env__pm2_5": FeatureTier(
+    "env__pm2_5", Stream.IOT, Tier.PATIENT,
     reason="exposure-avoidance framing; needs narration translation", cost_band=0.6
   ),
-  "iot_env_pm10": FeatureTier(
-    "iot_env_pm10", Stream.IOT, Tier.PATIENT,
+  "env__pm10": FeatureTier(
+    "env__pm10", Stream.IOT, Tier.PATIENT,
     reason="exposure-avoidance framing; needs narration translation", cost_band=0.6
   ),
-  "iot_env_nh3": FeatureTier(
-    "iot_env_nh3", Stream.IOT, Tier.PATIENT,
+  "env__nh3": FeatureTier(
+    "env__nh3", Stream.IOT, Tier.PATIENT,
     reason="exposure-avoidance framing; needs narration translation", cost_band=0.6
   ),
 
   #-------------------------IoT: environment (weaker exposure-avoidance lever)----------------------------------
-  "iot_env_grass_pollen": FeatureTier(
-    "iot_env_grass_pollen", Stream.IOT, Tier.PATIENT,
+  "env__grass_pollen_ord": FeatureTier(
+    "env__grass_pollen_ord", Stream.IOT, Tier.PATIENT,
     reason="exposure-avoidance framing, weaker lever than pollutants (harder to fully avoid); needs narration translation", cost_band=0.75
   ),
-  "iot_env_weed_pollen": FeatureTier(
-    "iot_env_weed_pollen", Stream.IOT, Tier.PATIENT,
+  "env__weed_pollen_ord": FeatureTier(
+    "env__weed_pollen_ord", Stream.IOT, Tier.PATIENT,
     reason="exposure-avoidance framing, weaker lever than pollutants (harder to fully avoid); needs narration translation", cost_band=0.75
   ),
-  "iot_env_tree_pollen": FeatureTier(
-    "iot_env_tree_pollen", Stream.IOT, Tier.PATIENT,
+  "env__tree_pollen_ord": FeatureTier(
+    "env__tree_pollen_ord", Stream.IOT, Tier.PATIENT,
     reason="exposure-avoidance framing, weaker lever than pollutants (harder to fully avoid); needs narration translation", cost_band=0.75
   ),
 
   #-------------------------Clinical----------------------------------------------------------------
-  "clinical_pef_max": FeatureTier(
-    "clinical_pef_max", Stream.CLINICAL, Tier.LOCKED,
+  "peak__pef_max_mean": FeatureTier(
+    "peak__pef_max_mean", Stream.CLINICAL, Tier.LOCKED,
     reason="outcome measurement, not a lever", excluded=True
   ),
-  "clinical_pef_expected_ratio": FeatureTier(
-    "clinical_pef_expected_ratio", Stream.CLINICAL, Tier.LOCKED,
+  "peak__pef_max_min": FeatureTier(
+    "peak__pef_max_min", Stream.CLINICAL, Tier.LOCKED,
     reason="outcome measurement, not a lever", excluded=True
   ),
-  "clinical_pef_best_ratio": FeatureTier(
-    "clinical_pef_best_ratio", Stream.CLINICAL, Tier.LOCKED,
+  "peak__pef_max_max": FeatureTier(
+    "peak__pef_max_max", Stream.CLINICAL, Tier.LOCKED,
     reason="outcome measurement, not a lever", excluded=True
   ),
-  "clinical_pef_morning": FeatureTier(
-    "clinical_pef_morning", Stream.CLINICAL, Tier.LOCKED,
-    reason="measurement metadata - flags which reading was taken, not a "
-            "modifiable patient behavior", excluded=True
+  "peak__pefs_mean": FeatureTier(
+    "peak__pefs_mean", Stream.CLINICAL, Tier.LOCKED,
+    reason="outcome measurement, not a lever", excluded=True
   ),
-  "clinical_night_symp": FeatureTier(
-    "clinical_night_symp", Stream.CLINICAL, Tier.LOCKED,
+  "peak__peakflow_sessions": FeatureTier(
+    "peak__peakflow_sessions", Stream.CLINICAL, Tier.LOCKED,
+    reason="measurement metadata", excluded=True
+  ),
+  "peak__pef_expected_ratio": FeatureTier(
+    "peak__pef_expected_ratio", Stream.CLINICAL, Tier.LOCKED,
+    reason="outcome measurement, not a lever", excluded=True
+  ),
+  "peak__pef_best_ratio": FeatureTier(
+    "peak__pef_best_ratio", Stream.CLINICAL, Tier.LOCKED,
+    reason="outcome measurement, not a lever", excluded=True
+  ),
+  "sym__daily_night_symp": FeatureTier(
+    "sym__daily_night_symp", Stream.CLINICAL, Tier.LOCKED,
     reason="symptom manifestation, not a lever", excluded=True
   ),
-  "clinical_day_symp": FeatureTier(
-    "clinical_day_symp", Stream.CLINICAL, Tier.LOCKED,
+  "sym__daily_day_symp": FeatureTier(
+    "sym__daily_day_symp", Stream.CLINICAL, Tier.LOCKED,
     reason="symptom manifestation, not a lever", excluded=True
   ),
-  "clinical_limit_activity": FeatureTier(
-    "clinical_limit_activity", Stream.CLINICAL, Tier.LOCKED,
+  "sym__daily_limit_activity": FeatureTier(
+    "sym__daily_limit_activity", Stream.CLINICAL, Tier.LOCKED,
     reason="symptom manifestation, not a lever", excluded=True
   ),
-  "clinical_trigger_count": FeatureTier(
-    "clinical_trigger_count", Stream.CLINICAL, Tier.LOCKED,
+  "sym__daily_symptom_score": FeatureTier(
+    "sym__daily_symptom_score", Stream.CLINICAL, Tier.LOCKED,
+    reason="symptom manifestation, not a lever", excluded=True
+  ),
+  "sym__daily_trigger_count": FeatureTier(
+    "sym__daily_trigger_count", Stream.CLINICAL, Tier.LOCKED,
     reason="symptom manifestation, not a lever - revisit if this field "
             "turns out to mean reported avoidable triggers rather than "
             "trigger exposure count", excluded=True
   ),
 
   #-------------------------Medication------------------------------------------------------------
-  "med_prev_inhaler": FeatureTier(
-    "med_prev_inhaler", Stream.MEDICATION, Tier.CLINICIAN,
+  "med__daily_prev_inhaler": FeatureTier(
+    "med__daily_prev_inhaler", Stream.MEDICATION, Tier.CLINICIAN,
     reason="preventer adherence to a clinician-set regimen", cost_band=0.65
   ),
-  "med_relief_inhaler": FeatureTier(
-    "med_relief_inhaler", Stream.MEDICATION, Tier.CLINICIAN,
+  "med__daily_relief_inhaler": FeatureTier(
+    "med__daily_relief_inhaler", Stream.MEDICATION, Tier.CLINICIAN,
     reason="reliever use — high use is itself a risk signal, must route "
             "through clinician-mediated cost, not a direct patient dial", cost_band=0.85
   ),
-  "med_inhaler_events": FeatureTier(
-    "med_inhaler_events", Stream.MEDICATION, Tier.CLINICIAN,
+  "inh__inhaler_events": FeatureTier(
+    "inh__inhaler_events", Stream.MEDICATION, Tier.CLINICIAN,
     reason="smart inhaler telemetry, regimen-driven", cost_band=0.7
   ),
-  "med_inhaler_types": FeatureTier(
-    "med_inhaler_types", Stream.MEDICATION, Tier.CLINICIAN,
+  "inh__inhaler_types": FeatureTier(
+    "inh__inhaler_types", Stream.MEDICATION, Tier.CLINICIAN,
     reason="smart inhaler telemetry (distinct device count), regimen-driven", cost_band=0.7
   ),
-  "med_n_inhalers": FeatureTier(
-    "med_n_inhalers", Stream.MEDICATION, Tier.CLINICIAN,
+  "med__n_inhalers": FeatureTier(
+    "med__n_inhalers", Stream.MEDICATION, Tier.CLINICIAN,
     reason="reflects prescribed regimen count", cost_band=0.7
   ),
 
@@ -235,3 +235,20 @@ def get_cost_weight(feature_name: str) -> float:
     if ft.excluded or ft.cost_band is None:
         raise ValueError(f"{feature_name} is not a valid search target (Tier LOCKED)")
     return ft.cost_band
+
+def check_tier_coverage() -> None:
+    missing = sorted(set(SIGNAL_TO_STREAM) - set(FEATURE_TIERS))
+    unknown = sorted(set(FEATURE_TIERS) - set(SIGNAL_TO_STREAM))
+    if missing or unknown:
+        raise ValueError(f"Tier coverage mismatch. Missing tiers: {missing}; "
+                         f"tiers for unknown signals: {unknown}")
+    for key, ft in FEATURE_TIERS.items():
+        if ft.name != key:
+            raise ValueError(f"{key}: name field is {ft.name!r}")
+        if ft.stream.value != SIGNAL_TO_STREAM[key]:
+            raise ValueError(f"{key}: tier says stream {ft.stream.value!r}, "
+                             f"registry says {SIGNAL_TO_STREAM[key]!r}")
+        if not ft.excluded and ft.cost_band is None:
+            raise ValueError(f"{key}: actionable signal has no cost band")
+
+check_tier_coverage()

@@ -11,6 +11,7 @@ import pandas as pd
 import shap
 
 from adapters.model_adapter import ModelAdapter, Record
+from config.signal_registry import (SOURCE_MODEL_VERSION,build_column_to_signal, check_registry, roll_up_to_signals)
 
 BUNDLE_ENV = "GENEAIR_BUNDLE_PATH"
 XAI_ROOT = Path(__file__).resolve().parents[1]
@@ -71,6 +72,11 @@ class BundleModelAdapter(ModelAdapter):
         self.model_version = bundle.get("model_version")
         self._calibrator = bundle["calibrator"]
         self._features = {s: list(bundle["stream_features"][s]) for s in self.streams}
+        self._column_to_signal = build_column_to_signal(self._features)
+        check_registry(self._features, self._column_to_signal)
+        if self.model_version != SOURCE_MODEL_VERSION:
+            warnings.warn(f"Bundle model version {self.model_version} != "
+                          f"expected {SOURCE_MODEL_VERSION}; check for mismatched bundle.")
         self._reference = reference_frame
         self._ranges = feature_ranges
 
@@ -126,6 +132,9 @@ class BundleModelAdapter(ModelAdapter):
     # ---------- schema information ----------
     def stream_feature_map(self) -> Dict[str, List[str]]:
         return {s: list(f) for s, f in self._features.items()}
+
+    def column_to_signal(self) -> Dict[str, str]:
+        return dict(self._column_to_signal)
 
     def _encoder_categories(self) -> Dict[str, List[Any]]:
         found: Dict[str, List[Any]] = {}

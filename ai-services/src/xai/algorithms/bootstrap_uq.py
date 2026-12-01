@@ -7,7 +7,6 @@ from typing import Any, Callable, Dict, FrozenSet, Iterable, List, Mapping, Opti
 import numpy as np
 from algorithms.math_utils import sigmoid, logit
 
-
 VALID_BOUND_TYPES = {"absolute", "relative"}
 VALID_DISTRIBUTIONS = {"uniform", "truncated_normal"}
 EPS = 1e-12
@@ -163,7 +162,7 @@ def make_platt_fusion(platt_a: float, platt_b: float,
 
 def truncated_normal(rng: np.random.Generator, half_width: float, size: int) -> np.ndarray:
     """
-    Sample from a truncated normal distribution with mean 0 and standard deviation 1,
+    Sample from a truncated normal distribution,
     truncated to the range [-half_width, half_width].
     """
     sigma = half_width / 2.0

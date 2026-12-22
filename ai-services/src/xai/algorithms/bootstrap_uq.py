@@ -6,6 +6,7 @@ from dataclasses import dataclass, field, asdict
 from typing import Any, Callable, Dict, FrozenSet, Iterable, List, Mapping, Optional, Sequence
 import numpy as np
 from algorithms.math_utils import sigmoid, logit
+from config.signal_registry import SIGNAL_TO_STREAM
 
 VALID_BOUND_TYPES = {"absolute", "relative"}
 VALID_DISTRIBUTIONS = {"uniform", "truncated_normal"}
@@ -80,6 +81,15 @@ class NoiseBoundTable:
 
     def __len__(self) -> int:
         return len(self.bounds_by_feature)
+    
+    def check_noise_coverage(table: NoiseBoundTable) -> list[str]:
+        for name, b in table.bounds_by_feature.items():
+            if name not in SIGNAL_TO_STREAM:
+                raise ValueError(f"Noise bound for unknown signal {name!r}")
+            if b.stream != SIGNAL_TO_STREAM[name]:
+                raise ValueError(f"{name}: bound says stream {b.stream!r}, "
+                                f"registry says {SIGNAL_TO_STREAM[name]!r}")
+        return sorted(set(SIGNAL_TO_STREAM) - set(table.bounds_by_feature))
 
 @dataclass(frozen=True)
 class BootstrapConfig:

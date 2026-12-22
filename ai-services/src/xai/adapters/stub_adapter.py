@@ -18,6 +18,8 @@ CATEGORY_CODES: Dict[str, Dict[str, int]] = {
 }
 
 class StubModelAdapter(ModelAdapter):
+
+    model_version = "geneair_c01_raw_only_v1.0"
  
     def __init__(self, pipeline: StubPipeline, reference_frame: pd.DataFrame):
         self.pipeline = pipeline

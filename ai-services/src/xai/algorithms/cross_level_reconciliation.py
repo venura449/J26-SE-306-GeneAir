@@ -1,5 +1,5 @@
 import numpy as np
-from stub_pipeline.schema import RECONCILIATION_CONFIG, STREAMS
+from config.reconciliation_config import RECONCILIATION_CONFIG
 
 def cross_level_reconcil ( phi_i, u_i, S_i ):
     phi_i = np.asarray(phi_i, dtype=float )
@@ -47,7 +47,7 @@ def reconcile_streams( phi_stream, u_stream, S_stream):
     results = {}
 
     # Outer looper 
-    for stream in STREAMS:
+    for stream in phi_stream:
         r_i, diagnostics = cross_level_reconcil(
             phi_stream[stream], u_stream[stream], S_stream[stream]
         )

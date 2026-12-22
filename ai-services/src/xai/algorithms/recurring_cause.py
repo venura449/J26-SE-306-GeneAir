@@ -1,14 +1,12 @@
 from __future__ import annotations
 
-from stub_pipeline.schema import STREAM_FEATURES, TVL_REGISTRY
+from config.signal_registry import SIGNAL_TO_STREAM
 import numpy as np
 from dataclasses import field, dataclass
 from typing import Dict, List, Optional, Sequence
 
 # Reverse check: feature name -> stream name
-FEATURES_TO_STREAM: Dict[str, str]= {
-    feat: stream for stream, feats in STREAM_FEATURES.items() for feat in feats
-}
+FEATURES_TO_STREAM = SIGNAL_TO_STREAM
 
 @dataclass(frozen=True)
 class RecurringCauseConfig:

@@ -19,34 +19,34 @@ import numpy as np
 
 from adapters.model_adapter import PLATT_LOGIT_EPS, ModelAdapter
 from algorithms.math_utils import logit, sigmoid
-from stub_pipeline.schema import STREAMS
 
 
 def fusion_margin(adapter: ModelAdapter, stream_probs: Mapping[str, float]) -> float:
     slope, intercept = adapter.platt_params()
-    mean_prob = float(np.mean([stream_probs[s] for s in STREAMS]))
+    mean_prob = float(np.mean(list(stream_probs.values())))
     return float(slope * logit(mean_prob, eps=PLATT_LOGIT_EPS) + intercept)
 
 
 def stream_targets(adapter: ModelAdapter, record: Mapping[str, Any]) -> Tuple[Dict[str, float], float]:
     base_probs = {s: float(sigmoid(b)) for s, b in adapter.stream_base_values().items()}
     actual_probs = adapter.stream_probabilities(record)
+    streams = adapter.stream_names()
 
     def value(coalition):
-        mixed = {s: (actual_probs[s] if s in coalition else base_probs[s]) for s in STREAMS}
+        mixed = {s: (actual_probs[s] if s in coalition else base_probs[s]) for s in streams}
         return fusion_margin(adapter, mixed)
 
-    n = len(STREAMS)
+    n = len(streams)
     targets: Dict[str, float] = {}
-    for stream in STREAMS:
-        others = [s for s in STREAMS if s != stream]
+    for stream in streams:
+        others = [s for s in streams if s != stream]
         share = 0.0
         for size in range(n):
             weight = factorial(size) * factorial(n - size - 1) / factorial(n)
             for subset in combinations(others, size):
                 share += weight * (value(set(subset) | {stream}) - value(set(subset)))
         targets[stream] = share
-    total_movement = value(set(STREAMS)) - value(set())
+    total_movement = value(set(streams)) - value(set())
     return targets, total_movement
 
 
@@ -54,8 +54,9 @@ def build_reconciliation_inputs(adapter: ModelAdapter, record: Mapping[str, Any]
     """Returns (phi, u, S, total_movement), each keyed by stream name."""
     shap_by_stream = adapter.stream_shap(record)
     feature_names = adapter.stream_feature_map()
-    phi = {s: np.array([shap_by_stream[s][f] for f in feature_names[s]]) for s in STREAMS}
-    S = {s: float(phi[s].sum()) for s in STREAMS}
+    streams = adapter.stream_names()
+    phi = {s: np.array([shap_by_stream[s][f] for f in feature_names[s]]) for s in streams}
+    S = {s: float(phi[s].sum()) for s in streams}
     u, total_movement = stream_targets(adapter, record)
     return phi, u, S, total_movement
 

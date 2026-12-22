@@ -64,11 +64,5 @@ TVL_REGISTRY = {
 }
 
 # Reconcillation 
-RECONCILIATION_CONFIG = {
-    "eps_abs": 1e-6,
-    "rel_floor": 0.02,
-    "cap_K": 5,
-    "tol": 1e-6,
-}
-
+from config.reconciliation_config import RECONCILIATION_CONFIG 
 MODEL_VERSION_CONTRACT = "geneair_c01_raw_only_v1.0"

@@ -17,16 +17,17 @@ import math
 from typing import Any, Dict, List, Mapping, Optional, Sequence
 
 import numpy as np
+import warnings
 
 from adapters.model_adapter import ModelAdapter
 from algorithms.bootstrap_uq import (BootstrapConfig, NoiseBoundTable, bootstrap_uq,
-                                     make_platt_fusion)
+                                     make_platt_fusion, check_noise_coverage)
 from algorithms.counterfactual import generate_counterfactual
 from algorithms.cross_level_reconciliation import reconcile_streams
 from algorithms.recurring_cause import RecurringCauseConfig, identify_recurring_causes
 from algorithms.stream_attribution import build_reconciliation_inputs, flatten_by_feature
 from config.risk_thresholds import COUNTERFACTUAL_CUTOFF, risk_band
-from stub_pipeline.schema import MODEL_VERSION_CONTRACT, RECONCILIATION_CONFIG
+from config.reconciliation import RECONCILIATION_CONFIG
 
 TINY = 1e-12
 RANKING_SOURCES = ("raw", "reconciled")
@@ -60,11 +61,15 @@ class XAIOrchestrator:
                  cutoff: float = COUNTERFACTUAL_CUTOFF,
                  counterfactual_mode: str = "effectiveness",
                  counterfactual_ranking: str = "raw",
-                 model_version: str = MODEL_VERSION_CONTRACT):
+                 model_version: Optional[str] = None):
         if counterfactual_ranking not in RANKING_SOURCES:
             raise ValueError(f"counterfactual_ranking must be one of {RANKING_SOURCES}")
         self.adapter = adapter
         self.noise_table = noise_table
+        self.unbounded_signals = check_noise_coverage(noise_table)
+        if self.unbounded_signals:
+            warnings.warn(f"{len(self.unbounded_signals)} signals have no noise bounds and "
+                          f"will be reported as unperturbed: {self.unbounded_signals}")
         self.bootstrap_config = bootstrap_config or BootstrapConfig(
             n_samples=200, seed=42,
             categorical_features=frozenset(adapter.categorical_features()))
@@ -72,7 +77,7 @@ class XAIOrchestrator:
         self.cutoff = cutoff
         self.counterfactual_mode = counterfactual_mode
         self.counterfactual_ranking = counterfactual_ranking
-        self.model_version = model_version
+        self.model_version = model_version or adapter.model_version
 
     def reconcile(self, record: Mapping[str, Any]) -> Dict[str, Any]:
         """Reconciliation for one record; reused by explain() and by history builders."""

@@ -13,6 +13,8 @@ class ModelAdapter(ABC):
     Abstract base class for model adapters.
     """
 
+    model_version: str = "unknown"
+
     @abstractmethod
     def stream_feature_map(self) -> Dict[str, List[str]]:
         """
@@ -88,3 +90,6 @@ class ModelAdapter(ABC):
         mean_prob = float(np.mean(list(probs.values())))
         slope,intercept = self.platt_params()
         return float(sigmoid(slope * logit(mean_prob, eps=PLATT_LOGIT_EPS) + intercept))
+
+    def stream_names(self) -> List[str]:
+        return list(self.stream_feature_map())
